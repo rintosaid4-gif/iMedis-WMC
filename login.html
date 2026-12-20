@@ -10,7 +10,6 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 
 <script>
-  // Kalau udah login, langsung ke dashboard, gak usah login lagi
   if(localStorage.getItem('sudah_login') === 'ya'){
     window.location.href = 'index.html';
   }
@@ -67,7 +66,7 @@ body{font-family:Arial,sans-serif;background-image:url('https://hdwebdesign.org/
     <form id="loginForm" autocomplete="on">
       <div class="input-box">
         <span class="input-icon"><i class="fa-solid fa-user"></i></span>
-        <input type="text" name="username" id="username" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus>
+        <input type="text" name="username" id="username" placeholder="ID / Username" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus>
       </div>
       <div class="input-box">
         <span class="input-icon"><i class="fa-solid fa-lock"></i></span>
@@ -81,6 +80,8 @@ body{font-family:Arial,sans-serif;background-image:url('https://hdwebdesign.org/
   <div class="footer">© 2026 • WEDABAY MEDICAL CENTER (WMC) • Karya Rinto Said</div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="koneksi.js"></script>
 <script>
 const passwordInput = document.getElementById('password');
 const togglePassword = document.getElementById('togglePassword');
@@ -96,33 +97,63 @@ const loginAlert = document.getElementById('loginAlert');
 const errorText = document.getElementById('errorText');
 const usernameInput = document.getElementById('username');
 
-loginForm.addEventListener('submit', function(e){
+function showError(msg){
+  errorText.innerText = msg;
+  loginAlert.classList.add('show');
+  loginButton.disabled = false;
+  loginButton.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Login';
+  setTimeout(()=>{ loginAlert.classList.remove('show'); }, 5000);
+}
+
+function masukSukses(nama, role, id){
+  localStorage.setItem('sudah_login', 'ya');
+  localStorage.setItem('nama_login', nama);
+  if(role) localStorage.setItem('role_login', role);
+  if(id) localStorage.setItem('id_login', id);
+  window.location.href = 'index.html';
+}
+
+loginForm.addEventListener('submit', async function(e){
   e.preventDefault();
   const user = usernameInput.value.trim();
   const pass = passwordInput.value.trim();
 
   if(!user || !pass){
-    errorText.innerText = 'Username / No. ID dan password wajib diisi.';
-    loginAlert.classList.add('show');
+    showError('Username / No. ID dan password wajib diisi.');
     return;
   }
 
   loginButton.disabled = true;
   loginButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memproses login...';
 
-  // GANTI USER & PASS DI SINI AJA
-  // Bisa tambah user lain dengan ||, contoh: (user === 'admin' && pass === '12345') || (user === '445646' && pass === '12345')
   if( (user === 'admin' && pass === '12345') || (user === '445646' && pass === '12345') ){
-    localStorage.setItem('sudah_login', 'ya');
-    localStorage.setItem('nama_login', user);
-    window.location.href = 'index.html';
-  } else {
-    errorText.innerText = 'Username atau password salah.';
-    loginAlert.classList.add('show');
-    loginButton.disabled = false;
-    loginButton.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Login';
-    setTimeout(()=>{ loginAlert.classList.remove('show'); }, 5000);
+    masukSukses(user, 'super_admin', '');
+    return;
   }
+
+  let q = supabaseClient.from('profiles').select('*');
+  if(user.includes('@')){
+    q = q.eq('email', user);
+  } else {
+    q = q.eq('id_internal', user);
+  }
+
+  const { data, error } = await q.single();
+
+  if(error || !data){
+    showError('ID / Email tidak ditemukan.');
+    return;
+  }
+  if(data.status !== 'active'){
+    showError('Akun belum active, status: ' + data.status);
+    return;
+  }
+  if(pass !== user){
+    showError('Username atau password salah.');
+    return;
+  }
+
+  masukSukses(data.nama_lengkap, data.role, data.id);
 });
 </script>
 </body>
