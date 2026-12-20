@@ -131,29 +131,45 @@ loginForm.addEventListener('submit', async function(e){
     return;
   }
 
-  let q = supabaseClient.from('profiles').select('*');
-  if(user.includes('@')){
-    q = q.eq('email', user);
-  } else {
-    q = q.eq('id_internal', user);
-  }
+  try {
+    if(!window.supabaseClient){
+      showError('koneksi.js belum termuat. Cek file koneksi.js.');
+      return;
+    }
 
-  const { data, error } = await q.single();
+    let q = supabaseClient.from('profiles').select('*');
+    if(user.includes('@')){
+      q = q.eq('email', user);
+    } else {
+      q = q.eq('id_internal', user);
+    }
 
-  if(error || !data){
-    showError('ID / Email tidak ditemukan.');
+    const hasil = await Promise.race([
+      q.single(),
+      new Promise((_, tolak) => setTimeout(() => tolak(new Error('timeout 8 detik')), 8000))
+    ]);
+
+    const data = hasil.data;
+    const error = hasil.error;
+
+    if(error || !data){
+      showError('ID / Email tidak ditemukan. Cek RLS profiles.');
+      return;
+    }
+    if(data.status !== 'active'){
+      showError('Akun belum active, status: ' + data.status);
+      return;
+    }
+    if(pass !== user){
+      showError('Username atau password salah.');
+      return;
+    }
+
+    masukSukses(data.nama_lengkap, data.role, data.id);
+  } catch (err) {
+    showError('Gagal sambung ke Supabase. Cek internet / RLS. (' + err.message + ')');
     return;
   }
-  if(data.status !== 'active'){
-    showError('Akun belum active, status: ' + data.status);
-    return;
-  }
-  if(pass !== user){
-    showError('Username atau password salah.');
-    return;
-  }
-
-  masukSukses(data.nama_lengkap, data.role, data.id);
 });
 </script>
 </body>
