@@ -10,7 +10,6 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
 <script>
-  // SATPAM - Kalau belum login, tendang ke login.html
   if(localStorage.getItem('sudah_login') !== 'ya'){
     window.location.href = 'login.html';
   }
@@ -84,21 +83,21 @@ body{font-family:Arial,Helvetica,sans-serif;background:#f4f6f8;overflow:hidden}
 
   <div class="user-box">
     <div class="user-name" id="namaUserSidebar">Admin WMC</div>
-    <div class="user-role">ADMIN</div>
+    <div class="user-role" id="roleUserSidebar">ADMIN</div>
   </div>
 
   <div class="sidebar-menu" id="sidebarMenu">
     <div class="menu-section-title">Menu Utama</div>
 
-    <a href="#" class="menu-link iframe-link" data-title="Dashboard" data-url="dashboard-home.html">
+    <a href="#" class="menu-link iframe-link" data-title="Dashboard" data-url="dashboard-home.html" data-roles="super_admin,doctor,petugas">
       <span class="menu-icon"><i class="bi bi-speedometer2"></i></span><span>Dashboard</span>
     </a>
 
     <div class="menu-section-title">Dokter</div>
-    <a href="#" class="menu-link iframe-link" data-title="Jadwal Dokter" data-url="jadwal-dokter.html">
+    <a href="#" class="menu-link iframe-link" data-title="Jadwal Dokter" data-url="jadwal-dokter.html" data-roles="super_admin,doctor,petugas">
       <span class="menu-icon"><i class="bi bi-calendar-check"></i></span><span>Jadwal Dokter</span>
     </a>
-    <a href="#" class="menu-link iframe-link" data-title="Tambah Dokter" data-url="tambah-dokter.html">
+    <a href="#" class="menu-link iframe-link" data-title="Tambah Dokter" data-url="tambah-dokter.html" data-roles="super_admin">
       <span class="menu-icon"><i class="bi bi-person-plus"></i></span><span>Tambah Dokter</span>
     </a>
 
@@ -130,7 +129,7 @@ body{font-family:Arial,Helvetica,sans-serif;background:#f4f6f8;overflow:hidden}
           <div class="profile-header-avatar"><span id="avatarDrop">A</span></div>
           <div class="profile-header-info">
             <div class="profile-header-name" id="namaProfilDrop">Admin WMC</div>
-            <div class="profile-header-role">ADMIN</div>
+            <div class="profile-header-role" id="roleProfilDrop">ADMIN</div>
           </div>
         </li>
         <li><hr class="dropdown-divider"></li>
@@ -152,23 +151,42 @@ body{font-family:Arial,Helvetica,sans-serif;background:#f4f6f8;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="koneksi.js"></script>
 <script>
-// Nama user dari login
 const namaLogin = localStorage.getItem('nama_login') || 'Admin WMC';
+const roleLogin = (localStorage.getItem('role_login') || 'petugas').toLowerCase();
+
+const labelRole = {
+  'super_admin': 'SUPER ADMIN',
+  'admin': 'ADMIN',
+  'doctor': 'DOKTER',
+  'petugas': 'PETUGAS'
+};
+const roleTampil = labelRole[roleLogin] || roleLogin.toUpperCase();
+
 document.getElementById('namaUserSidebar').innerText = namaLogin;
 document.getElementById('namaProfilTop').innerText = namaLogin;
 document.getElementById('namaProfilDrop').innerText = namaLogin;
+document.getElementById('roleUserSidebar').innerText = roleTampil;
+document.getElementById('roleProfilDrop').innerText = roleTampil;
 document.getElementById('avatarTop').innerText = namaLogin.charAt(0).toUpperCase();
 document.getElementById('avatarDrop').innerText = namaLogin.charAt(0).toUpperCase();
+
+document.querySelectorAll('.iframe-link').forEach(link => {
+  const roles = (link.dataset.roles || '').split(',');
+  if(roles.length > 0 && !roles.includes(roleLogin)){
+    link.style.display = 'none';
+  }
+});
 
 function logout(){
   if(confirm('Yakin mau keluar?')){
     localStorage.removeItem('sudah_login');
     localStorage.removeItem('nama_login');
+    localStorage.removeItem('role_login');
+    localStorage.removeItem('id_login');
     window.location.href = 'login.html';
   }
 }
 
-// Sidebar mobile
 const sidebar = document.getElementById('sidebar');
 const overlay = document.getElementById('sidebarOverlay');
 const toggle = document.getElementById('mobileToggle');
@@ -176,7 +194,6 @@ function closeSidebar(){ sidebar.classList.remove('mobile-open'); overlay.classL
 toggle.addEventListener('click', ()=>{ sidebar.classList.toggle('mobile-open'); overlay.classList.toggle('show'); });
 overlay.addEventListener('click', closeSidebar);
 
-// Klik menu -> load iframe
 const frame = document.getElementById('contentFrame');
 const loading = document.getElementById('loadingOverlay');
 document.addEventListener('click', (e)=>{
