@@ -8,69 +8,100 @@
 <style>
   *{box-sizing:border-box;font-family:Arial,sans-serif}
   body{margin:0;background:#f0f4f8;padding:16px}
-  .card{max-width:480px;margin:0 auto;background:white;border-radius:16px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,.1)}
+  .card{max-width:500px;margin:0 auto;background:white;border-radius:16px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,.1)}
   h2{text-align:center;color:#0f766e;margin:0 0 4px}
   p.sub{text-align:center;color:#666;font-size:13px;margin:0 0 16px}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tabs button{flex:1;padding:10px;border:1px solid #0f766e;background:white;color:#0f766e;border-radius:10px;font-weight:bold;cursor:pointer}
+  .tabs button.active{background:#0f766e;color:white}
   label{font-weight:bold;font-size:13px;display:block;margin-top:12px}
   input,select{width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin-top:4px;font-size:16px}
-  button{width:100%;padding:14px;background:#0f766e;color:white;border:none;border-radius:10px;font-size:16px;font-weight:bold;margin-top:16px;cursor:pointer}
-  button:disabled{opacity:.6}
+  .btn{width:100%;padding:14px;background:#0f766e;color:white;border:none;border-radius:10px;font-size:16px;font-weight:bold;margin-top:16px;cursor:pointer}
+  .btn:disabled{opacity:.6}
   .hasil{margin-top:16px;padding:12px;border-radius:10px;font-size:14px;display:none}
   .ok{background:#dcfce7;color:#166534}
   .err{background:#fee2e2;color:#991b1b}
   .box-data{margin-top:16px;background:#f8fafc;border-radius:10px;padding:12px}
   .row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee}
   .total{font-weight:bold;font-size:18px;text-align:center;margin-top:8px;color:#0f766e}
+  .hidden{display:none}
 </style>
 </head>
 <body>
 <div class="card">
   <h2>🤖 WMC - Input Kunjungan</h2>
-  <p class="sub">Isi di sini, langsung masuk ke Supabase<br>Langsung dibaca WMC AI</p>
+  <p class="sub">Langsung masuk ke Supabase<br>Langsung dibaca WMC AI</p>
 
-  <label>Tanggal</label>
+  <div class="tabs">
+    <button id="tab1" class="active" onclick="gantiMode('satu')">👤 1 Pasien</button>
+    <button id="tab2" onclick="gantiMode('banyak')">👥 Banyak Sekaligus</button>
+  </div>
+
+  <label>Tanggal Berobat</label>
   <input type="date" id="tanggal">
 
-  <label>Poli</label>
-  <select id="poli">
+  <label>Asal Layanan / Poli</label>
+  <select id="asal_layanan">
     <option value="UMUM">UMUM</option>
     <option value="GIGI">GIGI</option>
     <option value="IGD">IGD</option>
   </select>
 
-  <label>Jumlah Pasien</label>
-  <input type="number" id="jumlah" value="1" min="0">
+  <!-- MODE 1 PASIEN -->
+  <div id="modeSatu">
+    <label>Nama Pasien</label>
+    <input type="text" id="nama_pasien" placeholder="Nama lengkap">
+    <label>No RM (opsional)</label>
+    <input type="text" id="no_rm" placeholder="cth: 001234">
+    <label>Jenis Kelamin</label>
+    <select id="jenis_kelamin"><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select>
+    <label>Dokter</label>
+    <input type="text" id="dokter" placeholder="Nama dokter">
+    <button class="btn" id="btnSatu" onclick="simpanSatu()">💾 SIMPAN 1 PASIEN</button>
+  </div>
 
-  <label>Keterangan (opsional)</label>
-  <input type="text" id="keterangan" placeholder="cth: Shift pagi">
+  <!-- MODE BANYAK -->
+  <div id="modeBanyak" class="hidden">
+    <label>Jumlah Pasien</label>
+    <input type="number" id="jumlah" value="10" min="1" max="500">
+    <label>Dokter (opsional)</label>
+    <input type="text" id="dokterBanyak" placeholder="Nama dokter">
+    <button class="btn" id="btnBanyak" onclick="simpanBanyak()">💾 SIMPAN BANYAK PASIEN</button>
+    <p style="font-size:12px;color:#888">Ini akan buat banyak baris di tabel, 1 baris = 1 pasien, sesuai struktur tabel kamu.</p>
+  </div>
 
-  <button id="btnSimpan" onclick="simpan()">💾 SIMPAN KE SUPABASE</button>
   <div id="hasil" class="hasil"></div>
 
   <div class="box-data">
     <b>📊 Data Hari Ini (<span id="tglLabel"></span>)</b>
     <div id="listData">Loading...</div>
     <div class="total" id="totalData"></div>
-    <button onclick="loadData()" style="background:#334155;margin-top:10px">🔄 Refresh Data</button>
+    <button class="btn" style="background:#334155" onclick="loadData()">🔄 Refresh Data</button>
   </div>
 </div>
 
 <script>
-  // ===== GANTI 2 BARIS INI DENGAN PUNYA KAMU =====
+  // ===== GANTI 2 BARIS INI =====
   const SUPABASE_URL = "https://triegfkonjsixzhbyqte.supabase.co";
   const SUPABASE_KEY = "sb_publishable_7F5OWpb0w_scr-d5W-S7iQ_dqAMTbpI";
-  // ===============================================
+  // ==============================
   const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   const tglInput = document.getElementById('tanggal');
   const today = new Date().toISOString().slice(0,10);
   tglInput.value = today;
   document.getElementById('tglLabel').innerText = today;
-
   tglInput.addEventListener('change', ()=> {
     document.getElementById('tglLabel').innerText = tglInput.value;
     loadData();
   });
+
+  function gantiMode(m){
+    document.getElementById('modeSatu').classList.toggle('hidden', m!=='satu');
+    document.getElementById('modeBanyak').classList.toggle('hidden', m!=='banyak');
+    document.getElementById('tab1').classList.toggle('active', m==='satu');
+    document.getElementById('tab2').classList.toggle('active', m==='banyak');
+  }
 
   function show(msg, ok=true){
     const el = document.getElementById('hasil');
@@ -79,49 +110,72 @@
     el.innerText = msg;
   }
 
-  async function simpan(){
+  async function simpanSatu(){
     const tanggal = tglInput.value;
-    const poli = document.getElementById('poli').value;
-    const jumlah = parseInt(document.getElementById('jumlah').value);
-    const keterangan = document.getElementById('keterangan').value;
-
-    if(!tanggal || isNaN(jumlah)){ show('Tanggal & Jumlah wajib diisi!', false); return; }
-
-    const btn = document.getElementById('btnSimpan');
+    const nama = document.getElementById('nama_pasien').value.trim();
+    if(!nama){ show('Nama pasien wajib diisi!', false); return; }
+    const btn = document.getElementById('btnSatu');
     btn.disabled = true; btn.innerText = 'Menyimpan...';
+    const { error } = await supabaseClient.from('kunjungan_pasien').insert([{
+      tanggal_berobat: tanggal,
+      asal_layanan: document.getElementById('asal_layanan').value,
+      nama_pasien: nama,
+      no_rm: document.getElementById('no_rm').value,
+      jenis_kelamin: document.getElementById('jenis_kelamin').value,
+      dokter: document.getElementById('dokter').value,
+      status_kunjungan: 'BARU',
+      created_at: new Date().toISOString()
+    }]);
+    btn.disabled = false; btn.innerText = '💾 SIMPAN 1 PASIEN';
+    if(error) show('GAGAL: ' + error.message, false);
+    else { show('✅ Berhasil! ' + nama + ' tersimpan'); document.getElementById('nama_pasien').value=''; loadData(); }
+  }
 
-    // Sesuaikan nama kolom dengan tabel kamu: tanggal, poli, jumlah
-    const { error } = await supabaseClient
-      .from('kunjungan_pasien')
-      .insert([{ tanggal: tanggal, poli: poli, jumlah: jumlah, keterangan: keterangan }]);
-
-    btn.disabled = false; btn.innerText = '💾 SIMPAN KE SUPABASE';
-    if(error){ show('GAGAL: ' + error.message, false); }
-    else { show('✅ Berhasil! ' + poli + ' + ' + jumlah + ' pasien'); loadData(); }
+  async function simpanBanyak(){
+    const tanggal = tglInput.value;
+    const jumlah = parseInt(document.getElementById('jumlah').value);
+    const layanan = document.getElementById('asal_layanan').value;
+    const dokter = document.getElementById('dokterBanyak').value;
+    if(!jumlah || jumlah<1){ show('Jumlah tidak valid', false); return; }
+    const btn = document.getElementById('btnBanyak');
+    btn.disabled = true; btn.innerText = 'Menyimpan '+jumlah+' pasien...';
+    let rows = [];
+    for(let i=0;i<jumlah;i++){
+      rows.push({
+        tanggal_berobat: tanggal,
+        asal_layanan: layanan,
+        nama_pasien: 'Pasien ' + layanan + ' ' + (i+1),
+        status_kunjungan: 'BARU',
+        dokter: dokter,
+        created_at: new Date().toISOString()
+      });
+    }
+    const { error } = await supabaseClient.from('kunjungan_pasien').insert(rows);
+    btn.disabled = false; btn.innerText = '💾 SIMPAN BANYAK PASIEN';
+    if(error) show('GAGAL: ' + error.message, false);
+    else { show('✅ Berhasil! ' + jumlah + ' pasien ' + layanan + ' tersimpan'); loadData(); }
   }
 
   async function loadData(){
     const tanggal = tglInput.value;
-    const { data, error } = await supabaseClient
-      .from('kunjungan_pasien')
-      .select('*')
-      .eq('tanggal', tanggal)
-      .order('created_at', {ascending:false});
-
+    const { data, error } = await supabaseClient.from('kunjungan_pasien').select('asal_layanan, tanggal_berobat, created_at').limit(1000);
     if(error){ document.getElementById('listData').innerText = 'Error: ' + error.message; return; }
-    if(!data || data.length==0){ document.getElementById('listData').innerText = 'Belum ada data'; document.getElementById('totalData').innerText = 'Total: 0 Pasien'; return; }
-
-    let total = 0, html = '';
-    let perPoli = {UMUM:0, GIGI:0, IGD:0};
-    data.forEach(r=>{
-      total += r.jumlah || 0;
-      if(perPoli[r.poli] !== undefined) perPoli[r.poli] += r.jumlah || 0;
+    // Filter di sini karena tanggal_berobat itu TEXT, formatnya bisa beda-beda
+    let filtered = data.filter(r => {
+      if(!r.tanggal_berobat) return false;
+      return r.tanggal_berobat.includes(tanggal) || r.tanggal_berobat.includes(tanggal.split('-').reverse().join('/')) || (r.created_at && r.created_at.includes(tanggal));
     });
-    html += `<div class="row"><span>UMUM</span><b>${perPoli.UMUM}</b></div>`;
-    html += `<div class="row"><span>GIGI</span><b>${perPoli.GIGI}</b></div>`;
-    html += `<div class="row"><span>IGD</span><b>${perPoli.IGD}</b></div>`;
-    html += `<div style="font-size:12px;color:#888;margin-top:8px">${data.length} entri hari ini</div>`;
-    document.getElementById('listData').innerHTML = html;
+    let per = {UMUM:0, GIGI:0, IGD:0, LAIN:0};
+    filtered.forEach(r=>{
+      let k = (r.asal_layanan||'').toUpperCase();
+      if(per[k]!==undefined) per[k]++; else per.LAIN++;
+    });
+    let total = filtered.length;
+    document.getElementById('listData').innerHTML =
+      `<div class="row"><span>UMUM</span><b>${per.UMUM}</b></div>`+
+      `<div class="row"><span>GIGI</span><b>${per.GIGI}</b></div>`+
+      `<div class="row"><span>IGD</span><b>${per.IGD}</b></div>`+
+      (per.LAIN?`<div class="row"><span>LAIN (${filtered.map(r=>r.asal_layanan).filter((v,i,a)=>a.indexOf(v)===i).join(', ')})</span><b>${per.LAIN}</b></div>`:'');
     document.getElementById('totalData').innerText = 'Total: ' + total + ' Pasien';
   }
   loadData();
