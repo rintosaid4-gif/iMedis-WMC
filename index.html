@@ -1,98 +1,32 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WMC AI - Uji</title>
-<style>
-body{font-family:sans-serif;padding:15px;background:#f0f2f5}
-.card{background:#fff;padding:15px;border-radius:12px;max-width:500px;margin:auto}
-input,button{padding:12px;width:100%;margin:6px 0;font-size:16px;box-sizing:border-box;border-radius:8px;border:1px solid #ccc}
-button{background:#0d6efd;color:#fff;border:0;font-weight:bold}
-#chat{height:320px;overflow:auto;background:#f9f9f9;padding:10px;border-radius:8px}
-.bubble{margin:8px 0;padding:10px;border-radius:10px}
-.me{background:#d1e7ff;text-align:right}
-.ai{background:#fff;border:1px solid #ddd}
-#status{color:red;font-size:13px}
-</style>
-</head><body>
-<div class="card">
-<h3>🤖 WMC AI - Uji</h3>
+<title>WMC AI</title>
+<style>body{font-family:sans-serif;padding:15px;background:#f0f2f5}.card{background:#fff;padding:15px;border-radius:12px;max-width:500px;margin:auto}input,button{padding:12px;width:100%;margin:6px 0;font-size:16px;border-radius:8px;border:1px solid #ccc}button{background:#0d6efd;color:#fff;border:0;font-weight:bold}#chat{height:320px;overflow:auto;background:#f9f9f9;padding:10px;border-radius:8px}.bubble{margin:8px 0;padding:10px;border-radius:10px}.me{background:#d1e7ff;text-align:right}.ai{background:#fff;border:1px solid #ddd}#status{color:red;font-size:13px}</style>
+</head><body><div class="card">
+<h3>🤖 WMC AI</h3>
 <p style="font-size:13px;color:#666">Tes: 123 = Dokter (boleh), 999 = Perawat (ditolak)</p>
 <input id="user_id" value="123" placeholder="user_id">
-<div id="chat"><div class="bubble ai">Halo Dokter, saya WMC AI. Tanya: "Berapa kunjungan hari ini?"</div></div>
-<input id="pesan" value="Berapa kunjungan hari ini?" placeholder="Tulis pertanyaan...">
+<div id="chat"><div class="bubble ai">Halo Dokter, saya WMC AI. Tanya: Berapa kunjungan hari ini?</div></div>
+<input id="pesan" value="Berapa kunjungan hari ini?">
 <button onclick="kirim()">Kirim ke WMC AI</button>
-<p id="status"></p>
-</div>
-
-<!-- URUTAN WAJIB: 1. Library, 2. koneksi.js, 3. Kode AI -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="koneksi.js"></script>
+<p id="status"></p></div>
 <script>
 async function kirim(){
-  let user_id = document.getElementById('user_id').value.trim();
-  let pesan = document.getElementById('pesan').value;
-  let chat = document.getElementById('chat');
-  let status = document.getElementById('status');
-  chat.innerHTML += `<div class="bubble me">${pesan}</div>`;
-  status.innerText = "WMC AI sedang mikir...";
-  chat.scrollTop = chat.scrollHeight;
-
+  let chat=document.getElementById('chat');
+  let status=document.getElementById('status');
+  let pesan=document.getElementById('pesan').value;
+  chat.innerHTML+=`<div class="bubble me">${pesan}</div>`;
+  status.innerText="WMC AI sedang mikir...";
+  chat.scrollTop=chat.scrollHeight;
+  let fd=new FormData();
+  fd.append('user_id',document.getElementById('user_id').value);
+  fd.append('pesan',pesan);
   try{
-    // 1. CEK KONEKSI
-    if(!window.supabaseClient){
-      throw new Error("supabaseClient tidak ada. Cek koneksi.js & library di atas.");
-    }
-    if(!GEMINI_KEY || GEMINI_KEY.includes("AIzaSy...")){
-      throw new Error("GEMINI_KEY di koneksi.js belum diganti dengan yang asli!");
-    }
-
-    // 2. CEK IZIN - pakai supabaseClient
-    let { data: user, error: err1 } = await window.supabaseClient
-      .from('users_izin').select('*').eq('user_id', user_id).single();
-    
-    if(err1 || !user){
-      chat.innerHTML += `<div class="bubble ai">User ID ${user_id} tidak ditemukan di tabel users_izin. Cek Supabase.</div>`;
-      status.innerText = "Error user: " + (err1?.message || "tidak ada");
-      return;
-    }
-    if(!user.boleh_tanya_ai){
-      chat.innerHTML += `<div class="bubble ai">Maaf ${user.nama}, fitur AI ini hanya untuk dokter & admin yang diizinkan.</div>`;
-      status.innerText = "Ditolak: bukan dokter";
-      return;
-    }
-
-    // 3. AMBIL DATA KUNJUNGAN - CUMA ANGKA
-    let today = new Date().toISOString().slice(0,10);
-    let yesterday = new Date(Date.now()-86400000).toISOString().slice(0,10);
-
-    let { data: d1 } = await window.supabaseClient.from('kunjungan').select('id').eq('tanggal', today);
-    let { data: d2 } = await window.supabaseClient.from('kunjungan').select('id').eq('tanggal', yesterday);
-    let { data: d3 } = await window.supabaseClient.from('kunjungan').select('id').eq('tanggal', today).eq('poli','Umum');
-    let { data: d4 } = await window.supabaseClient.from('kunjungan').select('id').eq('tanggal', today).eq('poli','Gigi');
-
-    let hari_ini = d1 ? d1.length : 0;
-    let kemarin = d2 ? d2.length : 0;
-    let umum = d3 ? d3.length : 0;
-    let gigi = d4 ? d4.length : 0;
-
-    // 4. KIRIM KE GEMINI
-    let prompt = `Kamu adalah WMC AI, asisten klinik. Jawab sopan, singkat, Bahasa Indonesia. Data untuk dokter ${user.nama}. Hari ini ${today}: total ${hari_ini} pasien (Poli Umum ${umum}, Poli Gigi ${gigi}). Kemarin ${yesterday}: total ${kemarin} pasien. JANGAN tampilkan nama pasien. Pertanyaan dokter: ${pesan}`;
-
-    let res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`, {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({contents:[{parts:[{text:prompt}]}]})
-    });
-    let data = await res.json();
-    if(data.error) throw new Error("Gemini Error: " + data.error.message);
-    let jawab = data.candidates?.[0]?.content?.parts?.[0]?.text || 'AI tidak memberi jawaban.';
-    
-    chat.innerHTML += `<div class="bubble ai"><b>WMC AI:</b> ${jawab}</div>`;
-    status.innerText = "✅ Berhasil!";
-  }catch(e){
-    status.innerText = "ERROR: " + e.message;
-    chat.innerHTML += `<div class="bubble ai">Error: ${e.message}</div>`;
-    console.error(e);
-  }
-  chat.scrollTop = chat.scrollHeight;
+    let res=await fetch('https://wmc.free.nf/ai_wmc/ai.php',{method:'POST',body:fd});
+    let data=await res.json();
+    chat.innerHTML+=`<div class="bubble ai"><b>WMC AI:</b> ${data.jawab}</div>`;
+    status.innerText="✅ Berhasil!";
+  }catch(e){ status.innerText="ERROR: "+e; chat.innerHTML+=`<div class="bubble ai">Error: ${e}</div>`; }
+  chat.scrollTop=chat.scrollHeight;
 }
-</script>
-</body></html>
+</script></body></html>
