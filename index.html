@@ -31,23 +31,18 @@
 <div class="card">
   <h2>🤖 WMC - Input Kunjungan</h2>
   <p class="sub">Langsung masuk ke Supabase<br>Langsung dibaca WMC AI</p>
-
   <div class="tabs">
     <button id="tab1" class="active" onclick="gantiMode('satu')">👤 1 Pasien</button>
     <button id="tab2" onclick="gantiMode('banyak')">👥 Banyak Sekaligus</button>
   </div>
-
   <label>Tanggal Berobat</label>
   <input type="date" id="tanggal">
-
   <label>Asal Layanan / Poli</label>
   <select id="asal_layanan">
     <option value="UMUM">UMUM</option>
     <option value="GIGI">GIGI</option>
     <option value="IGD">IGD</option>
   </select>
-
-  <!-- MODE 1 PASIEN -->
   <div id="modeSatu">
     <label>Nama Pasien</label>
     <input type="text" id="nama_pasien" placeholder="Nama lengkap">
@@ -59,19 +54,15 @@
     <input type="text" id="dokter" placeholder="Nama dokter">
     <button class="btn" id="btnSatu" onclick="simpanSatu()">💾 SIMPAN 1 PASIEN</button>
   </div>
-
-  <!-- MODE BANYAK -->
   <div id="modeBanyak" class="hidden">
     <label>Jumlah Pasien</label>
     <input type="number" id="jumlah" value="10" min="1" max="500">
     <label>Dokter (opsional)</label>
     <input type="text" id="dokterBanyak" placeholder="Nama dokter">
     <button class="btn" id="btnBanyak" onclick="simpanBanyak()">💾 SIMPAN BANYAK PASIEN</button>
-    <p style="font-size:12px;color:#888">Ini akan buat banyak baris di tabel, 1 baris = 1 pasien, sesuai struktur tabel kamu.</p>
+    <p style="font-size:12px;color:#888">Ini akan buat banyak baris di tabel, 1 baris = 1 pasien.</p>
   </div>
-
   <div id="hasil" class="hasil"></div>
-
   <div class="box-data">
     <b>📊 Data Hari Ini (<span id="tglLabel"></span>)</b>
     <div id="listData">Loading...</div>
@@ -79,14 +70,10 @@
     <button class="btn" style="background:#334155" onclick="loadData()">🔄 Refresh Data</button>
   </div>
 </div>
-
 <script>
-  // ===== GANTI 2 BARIS INI =====
   const SUPABASE_URL = "https://triegfkonjsixzhbyqte.supabase.co";
   const SUPABASE_KEY = "sb_publishable_7F5OWpb0w_scr-d5W-S7iQ_dqAMTbpI";
-  // ==============================
   const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
   const tglInput = document.getElementById('tanggal');
   const today = new Date().toISOString().slice(0,10);
   tglInput.value = today;
@@ -95,21 +82,18 @@
     document.getElementById('tglLabel').innerText = tglInput.value;
     loadData();
   });
-
   function gantiMode(m){
     document.getElementById('modeSatu').classList.toggle('hidden', m!=='satu');
     document.getElementById('modeBanyak').classList.toggle('hidden', m!=='banyak');
     document.getElementById('tab1').classList.toggle('active', m==='satu');
     document.getElementById('tab2').classList.toggle('active', m==='banyak');
   }
-
   function show(msg, ok=true){
     const el = document.getElementById('hasil');
     el.style.display='block';
     el.className = 'hasil ' + (ok ? 'ok' : 'err');
     el.innerText = msg;
   }
-
   async function simpanSatu(){
     const tanggal = tglInput.value;
     const nama = document.getElementById('nama_pasien').value.trim();
@@ -130,7 +114,6 @@
     if(error) show('GAGAL: ' + error.message, false);
     else { show('✅ Berhasil! ' + nama + ' tersimpan'); document.getElementById('nama_pasien').value=''; loadData(); }
   }
-
   async function simpanBanyak(){
     const tanggal = tglInput.value;
     const jumlah = parseInt(document.getElementById('jumlah').value);
@@ -155,15 +138,13 @@
     if(error) show('GAGAL: ' + error.message, false);
     else { show('✅ Berhasil! ' + jumlah + ' pasien ' + layanan + ' tersimpan'); loadData(); }
   }
-
   async function loadData(){
     const tanggal = tglInput.value;
     const { data, error } = await supabaseClient.from('kunjungan_pasien').select('asal_layanan, tanggal_berobat, created_at').limit(1000);
     if(error){ document.getElementById('listData').innerText = 'Error: ' + error.message; return; }
-    // Filter di sini karena tanggal_berobat itu TEXT, formatnya bisa beda-beda
     let filtered = data.filter(r => {
-      if(!r.tanggal_berobat) return false;
-      return r.tanggal_berobat.includes(tanggal) || r.tanggal_berobat.includes(tanggal.split('-').reverse().join('/')) || (r.created_at && r.created_at.includes(tanggal));
+      if(!r.tanggal_berobat && !r.created_at) return false;
+      return (r.tanggal_berobat && (r.tanggal_berobat.includes(tanggal) || r.tanggal_berobat.includes(tanggal.split('-').reverse().join('/')))) || (r.created_at && r.created_at.includes(tanggal));
     });
     let per = {UMUM:0, GIGI:0, IGD:0, LAIN:0};
     filtered.forEach(r=>{
@@ -175,7 +156,7 @@
       `<div class="row"><span>UMUM</span><b>${per.UMUM}</b></div>`+
       `<div class="row"><span>GIGI</span><b>${per.GIGI}</b></div>`+
       `<div class="row"><span>IGD</span><b>${per.IGD}</b></div>`+
-      (per.LAIN?`<div class="row"><span>LAIN (${filtered.map(r=>r.asal_layanan).filter((v,i,a)=>a.indexOf(v)===i).join(', ')})</span><b>${per.LAIN}</b></div>`:'');
+      (per.LAIN?`<div class="row"><span>LAIN</span><b>${per.LAIN}</b></div>`:'');
     document.getElementById('totalData').innerText = 'Total: ' + total + ' Pasien';
   }
   loadData();
