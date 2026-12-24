@@ -1,32 +1,130 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WMC AI</title>
-<style>body{font-family:sans-serif;padding:15px;background:#f0f2f5}.card{background:#fff;padding:15px;border-radius:12px;max-width:500px;margin:auto}input,button{padding:12px;width:100%;margin:6px 0;font-size:16px;border-radius:8px;border:1px solid #ccc}button{background:#0d6efd;color:#fff;border:0;font-weight:bold}#chat{height:320px;overflow:auto;background:#f9f9f9;padding:10px;border-radius:8px}.bubble{margin:8px 0;padding:10px;border-radius:10px}.me{background:#d1e7ff;text-align:right}.ai{background:#fff;border:1px solid #ddd}#status{color:red;font-size:13px}</style>
-</head><body><div class="card">
-<h3>🤖 WMC AI</h3>
-<p style="font-size:13px;color:#666">Tes: 123 = Dokter (boleh), 999 = Perawat (ditolak)</p>
-<input id="user_id" value="123" placeholder="user_id">
-<div id="chat"><div class="bubble ai">Halo Dokter, saya WMC AI. Tanya: Berapa kunjungan hari ini?</div></div>
-<input id="pesan" value="Berapa kunjungan hari ini?">
-<button onclick="kirim()">Kirim ke WMC AI</button>
-<p id="status"></p></div>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WMC - Input Kunjungan</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *{box-sizing:border-box;font-family:Arial,sans-serif}
+  body{margin:0;background:#f0f4f8;padding:16px}
+  .card{max-width:480px;margin:0 auto;background:white;border-radius:16px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,.1)}
+  h2{text-align:center;color:#0f766e;margin:0 0 4px}
+  p.sub{text-align:center;color:#666;font-size:13px;margin:0 0 16px}
+  label{font-weight:bold;font-size:13px;display:block;margin-top:12px}
+  input,select{width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin-top:4px;font-size:16px}
+  button{width:100%;padding:14px;background:#0f766e;color:white;border:none;border-radius:10px;font-size:16px;font-weight:bold;margin-top:16px;cursor:pointer}
+  button:disabled{opacity:.6}
+  .hasil{margin-top:16px;padding:12px;border-radius:10px;font-size:14px;display:none}
+  .ok{background:#dcfce7;color:#166534}
+  .err{background:#fee2e2;color:#991b1b}
+  .box-data{margin-top:16px;background:#f8fafc;border-radius:10px;padding:12px}
+  .row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee}
+  .total{font-weight:bold;font-size:18px;text-align:center;margin-top:8px;color:#0f766e}
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>🤖 WMC - Input Kunjungan</h2>
+  <p class="sub">Isi di sini, langsung masuk ke Supabase<br>Langsung dibaca WMC AI</p>
+
+  <label>Tanggal</label>
+  <input type="date" id="tanggal">
+
+  <label>Poli</label>
+  <select id="poli">
+    <option value="UMUM">UMUM</option>
+    <option value="GIGI">GIGI</option>
+    <option value="IGD">IGD</option>
+  </select>
+
+  <label>Jumlah Pasien</label>
+  <input type="number" id="jumlah" value="1" min="0">
+
+  <label>Keterangan (opsional)</label>
+  <input type="text" id="keterangan" placeholder="cth: Shift pagi">
+
+  <button id="btnSimpan" onclick="simpan()">💾 SIMPAN KE SUPABASE</button>
+  <div id="hasil" class="hasil"></div>
+
+  <div class="box-data">
+    <b>📊 Data Hari Ini (<span id="tglLabel"></span>)</b>
+    <div id="listData">Loading...</div>
+    <div class="total" id="totalData"></div>
+    <button onclick="loadData()" style="background:#334155;margin-top:10px">🔄 Refresh Data</button>
+  </div>
+</div>
+
 <script>
-async function kirim(){
-  let chat=document.getElementById('chat');
-  let status=document.getElementById('status');
-  let pesan=document.getElementById('pesan').value;
-  chat.innerHTML+=`<div class="bubble me">${pesan}</div>`;
-  status.innerText="WMC AI sedang mikir...";
-  chat.scrollTop=chat.scrollHeight;
-  let fd=new FormData();
-  fd.append('user_id',document.getElementById('user_id').value);
-  fd.append('pesan',pesan);
-  try{
-    let res=await fetch('https://wmc.free.nf/ai_wmc/ai.php',{method:'POST',body:fd});
-    let data=await res.json();
-    chat.innerHTML+=`<div class="bubble ai"><b>WMC AI:</b> ${data.jawab}</div>`;
-    status.innerText="✅ Berhasil!";
-  }catch(e){ status.innerText="ERROR: "+e; chat.innerHTML+=`<div class="bubble ai">Error: ${e}</div>`; }
-  chat.scrollTop=chat.scrollHeight;
-}
-</script></body></html>
+  // ===== GANTI 2 BARIS INI DENGAN PUNYA KAMU =====
+  const SUPABASE_URL = "https://XXXX.supabase.co";
+  const SUPABASE_KEY = "PASTE_ANON_KEY_KAMU_DI_SINI";
+  // ===============================================
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const tglInput = document.getElementById('tanggal');
+  const today = new Date().toISOString().slice(0,10);
+  tglInput.value = today;
+  document.getElementById('tglLabel').innerText = today;
+
+  tglInput.addEventListener('change', ()=> {
+    document.getElementById('tglLabel').innerText = tglInput.value;
+    loadData();
+  });
+
+  function show(msg, ok=true){
+    const el = document.getElementById('hasil');
+    el.style.display='block';
+    el.className = 'hasil ' + (ok ? 'ok' : 'err');
+    el.innerText = msg;
+  }
+
+  async function simpan(){
+    const tanggal = tglInput.value;
+    const poli = document.getElementById('poli').value;
+    const jumlah = parseInt(document.getElementById('jumlah').value);
+    const keterangan = document.getElementById('keterangan').value;
+
+    if(!tanggal || isNaN(jumlah)){ show('Tanggal & Jumlah wajib diisi!', false); return; }
+
+    const btn = document.getElementById('btnSimpan');
+    btn.disabled = true; btn.innerText = 'Menyimpan...';
+
+    // Sesuaikan nama kolom dengan tabel kamu: tanggal, poli, jumlah
+    const { error } = await supabaseClient
+      .from('kunjungan_pasien')
+      .insert([{ tanggal: tanggal, poli: poli, jumlah: jumlah, keterangan: keterangan }]);
+
+    btn.disabled = false; btn.innerText = '💾 SIMPAN KE SUPABASE';
+    if(error){ show('GAGAL: ' + error.message, false); }
+    else { show('✅ Berhasil! ' + poli + ' + ' + jumlah + ' pasien'); loadData(); }
+  }
+
+  async function loadData(){
+    const tanggal = tglInput.value;
+    const { data, error } = await supabaseClient
+      .from('kunjungan_pasien')
+      .select('*')
+      .eq('tanggal', tanggal)
+      .order('created_at', {ascending:false});
+
+    if(error){ document.getElementById('listData').innerText = 'Error: ' + error.message; return; }
+    if(!data || data.length==0){ document.getElementById('listData').innerText = 'Belum ada data'; document.getElementById('totalData').innerText = 'Total: 0 Pasien'; return; }
+
+    let total = 0, html = '';
+    let perPoli = {UMUM:0, GIGI:0, IGD:0};
+    data.forEach(r=>{
+      total += r.jumlah || 0;
+      if(perPoli[r.poli] !== undefined) perPoli[r.poli] += r.jumlah || 0;
+    });
+    html += `<div class="row"><span>UMUM</span><b>${perPoli.UMUM}</b></div>`;
+    html += `<div class="row"><span>GIGI</span><b>${perPoli.GIGI}</b></div>`;
+    html += `<div class="row"><span>IGD</span><b>${perPoli.IGD}</b></div>`;
+    html += `<div style="font-size:12px;color:#888;margin-top:8px">${data.length} entri hari ini</div>`;
+    document.getElementById('listData').innerHTML = html;
+    document.getElementById('totalData').innerText = 'Total: ' + total + ' Pasien';
+  }
+  loadData();
+</script>
+</body>
+</html>
